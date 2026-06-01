@@ -1,0 +1,67 @@
+<div class="container">
+  <h1>⚽ Football Predictor</h1>
+
+  <div class="stats-board">
+    <h3>Твоя статистика:</h3>
+    <div class="stats-grid">
+      <p>Зіграно ігор: <strong>{{ stats.totalGames }}</strong></p>
+      <p>Усього балів: <strong>{{ stats.totalPoints }}</strong></p>
+      <p>Вгадано переможців: <strong>{{ stats.correctWinners }}</strong></p>
+      <p>Вгадано рахунків: <strong>{{ stats.correctScores }}</strong></p>
+    </div>
+    <button class="btn-reset" (click)="resetGlobalStats()">Скинути статистику</button>
+  </div>
+
+  <hr />
+
+  <div class="match-center">
+    <h2>{{ homeTeam }} VS {{ awayTeam }}</h2>
+    
+    <div class="live-score" *ngIf="match.status !== 'not_started'">
+      <div class="score">{{ match.homeScore }} : {{ match.awayScore }}</div>
+      <div class="minute" [class.live]="match.status === 'live'">
+        {{ match.status === 'finished' ? 'Матч завершено' : match.minute + '\'' }}
+      </div>
+    </div>
+
+    <div class="prediction-form" *ngIf="match.status === 'not_started'">
+      <h3>Зроби свій прогноз:</h3>
+      
+      <div class="predict-row">
+        <label>Хто переможе?</label>
+        <select [(ngModel)]="predictedWinner">
+          <option value="home">Перемога {{ homeTeam }}</option>
+          <option value="draw">Нічия</option>
+          <option value="away">Перемога {{ awayTeam }}</option>
+        </select>
+      </div>
+
+      <div class="predict-row">
+        <label>Точний рахунок:</label>
+        <input type="number" min="0" [(ngModel)]="predHomeScore"> : 
+        <input type="number" min="0" [(ngModel)]="predAwayScore">
+      </div>
+
+      <button class="btn-start" (click)="startMatch()">Start Match 🚀</button>
+    </div>
+  </div>
+
+  <div class="results-board" *ngIf="matchCalculated">
+    <h3>Підсумки прогнозу:</h3>
+    <p>Ваш прогноз: Ісход ({{ predictedWinner }}), Рахунок ({{ predHomeScore }}:${{ predAwayScore }})</p>
+    <p>Результат матчу: {{ match.homeScore }}:{{ match.awayScore }}</p>
+    <div class="points" [class.plus]="pointsEarned > 0">
+      🎉 Ви заробили: +{{ pointsEarned }} балів!
+    </div>
+    <button class="btn-next" (click)="generateNewMatch()">Наступний матч 🔄</button>
+  </div>
+
+  <div class="events-log" *ngIf="match.status !== 'not_started'">
+    <h3>Текстова трансляція:</h3>
+    <div class="log-box">
+      <div *ngFor="let event of match.events" class="event-line">
+        {{ event }}
+      </div>
+    </div>
+  </div>
+</div>
