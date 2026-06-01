@@ -1,0 +1,173 @@
+import { Component, OnInit, OnDestroy } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { Subscription, interval } from 'rxjs';
+import { takeWhile } from 'rxjs/operators';
+
+interface MatchStats {
+  homeScore: number;
+  awayScore: number;
+  minute: number;
+  events: string[];
+  status: 'not_started' | 'live' | 'finished';
+}
+
+interface UserStats {
+  totalGames: number;
+  totalPoints: number;
+  correctWinners: number;
+  correctScores: number;
+}
+
+@Component({
+  selector: 'app-football-predictor',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  templateUrl: './football-predictor.component.html',
+  styleUrls: ['./football-predictor.component.css']
+})
+export class FootballPredictorComponent implements OnInit, OnDestroy {
+  // Списки команд для випадкового вибору
+  teams: string[] = ['Real Madrid', 'Barcelona', 'Man City', 'Liverpool', 'Bayern', 'PSG', 'Arsenal', 'Milan'];
+  
+  homeTeam: string = '';
+  awayTeam: string = '';
+  
+  // Прогнози користувача
+  predictedWinner: 'home' | 'away' | 'draw' = 'draw';
+  predHomeScore: number = 0;
+  predAwayScore: number = 0;
+  
+  // Стан матчу
+  match: MatchStats = { homeScore: 0, awayScore: 0, minute: 0, events: [], status: 'not_started' };
+  
+  // Статистика гравця
+  stats: UserStats = { totalGames: 0, totalPoints: 0, correctWinners: 0, correctScores: 0 };
+  
+  // Результати поточної гри
+  pointsEarned: number = 0;
+  matchCalculated: boolean = false;
+  
+  private matchSub?: Subscription;
+
+  ngOnInit() {
+    this.loadStats();
+    this.generateNewMatch();
+  }
+
+  ngOnDestroy() {
+    if (this.matchSub) this.matchSub.unsubscribe();
+  }
+
+  // Генерація випадкового матчу
+  generateNewMatch() {
+    let t1 = this.teams[Math.floor(Math.random() * this.teams.length)];
+    let t2 = this.teams[Math.floor(Math.random() * this.teams.length)];
+    while (t1 === t2) {
+      t2 = this.teams[Math.floor(Math.random() * this.teams.length)];
+    }
+    this.homeTeam = t1;
+    this.awayTeam = t2;
+    
+    // Скидання стану
+    this.match = { homeScore: 0, awayScore: 0, minute: 0, events: ['Матч ось-ось розпочнеться!'], status: 'not_started' };
+    this.matchCalculated = false;
+    this.pointsEarned = 0;
+  }
+
+  // Симуляція матчу (90 віртуальних хвилин за кілька секунд real-time)
+  startMatch() {
+    this.match.status = 'live';
+    this.match.events = ['Свисток арбітра! Гра почалася.'];
+    
+    // Кожні 100мс = 1 віртуальна хвилина матчу (увесь матч ~9 секунд для динамічності)
+    this.matchSub = interval(100).pipe(
+      takeWhile(() => this.match.minute < 90)
+    ).subscribe({
+      next: () => {
+        this.match.minute++;
+        this.generateRandomEvent();
+      },
+      complete: () => {
+        // Доданий час
+        const addedTime = Math.floor(Math.random() * 5) + 1;
+        this.match.events.unshift(`[90'] Додано ${addedTime} хв.`);
+        this.match.minute += addedTime;
+        this.match.status = 'finished';
+        this.match.events.unshift(`[${this.match.minute}'] Фінальний свисток! Матч завершено.`);
+        this.calculateResults();
+      }
+    });
+  }
+
+  // Генерація випадкових подій під час матчу
+  generateRandomEvent() {
+    const chance = Math.random();
+    const currentMin = this.match.minute;
+
+    if (chance < 0.05) { // Гол господарей
+      this.match.homeScore++;
+      this.match.events.unshift(`[${currentMin}'] ⚽ ГООOЛ! ${this.homeTeam} забиває! рахунок: ${this.match.homeScore}:${this.match.awayScore}`);
+    } else if (chance < 0.10) { // Гол гостей
+      this.match.awayScore++;
+      this.match.events.unshift(`[${currentMin}'] ⚽ ГООOЛ! ${this.awayTeam} забиває! рахунок: ${this.match.homeScore}:${this.match.awayScore}`);
+    } else if (chance < 0.18) { // Небезпечна атака
+      const team = Math.random() > 0.5 ? this.homeTeam : this.awayTeam;
+      this.match.events.unshift(`[${currentMin}'] 🔥 Небезпечний момент біля воріт команди ${team}!`);
+    } else if (chance < 0.22) { // Жовта картка
+      const team = Math.random() > 0.5 ? this.homeTeam : this.awayTeam;
+      this.match.events.unshift(`[${currentMin}'] 🟨 Жовта картка для гравця ${team}.`);
+    }
+  }
+
+  // Розрахунок балів та оновлення localStorage
+  calculateResults() {
+    let earned = 0;
+    let correctWinner = false;
+    let correctScore = false;
+
+    // Визначаємо фактичного переможця
+    let actualWinner: 'home' | 'away' | 'draw' = 'draw';
+    if (this.match.homeScore > this.match.awayScore) actualWinner = 'home';
+    if (this.match.homeScore < this.match.awayScore) actualWinner = 'away';
+
+    // 1. Перевірка переможця
+    if (this.predictedWinner === actualWinner) {
+      earned += 10;
+      correctWinner = true;
+    }
+
+    // 2. Перевірка точного рахунку
+    if (this.predHomeScore === this.match.homeScore && this.predAwayScore === this.match.awayScore) {
+      earned += 25;
+      correctScore = true;
+    }
+
+    // Оновлення статистики
+    this.pointsEarned = earned;
+    this.stats.totalGames++;
+    this.stats.totalPoints += earned;
+    if (correctWinner) this.stats.correctWinners++;
+    if (correctScore) this.stats.correctScores++;
+
+    this.saveStats();
+    this.matchCalculated = true;
+  }
+
+  // Робота з localStorage
+  saveStats() {
+    localStorage.setItem('fb_predictor_stats', JSON.stringify(this.stats));
+  }
+
+  loadStats() {
+    const saved = localStorage.getItem('fb_predictor_stats');
+    if (saved) {
+      this.stats = JSON.parse(saved);
+    }
+  }
+
+  resetGlobalStats() {
+    this.stats = { totalGames: 0, totalPoints: 0, correctWinners: 0, correctScores: 0 };
+    this.saveStats();
+  }
+}
